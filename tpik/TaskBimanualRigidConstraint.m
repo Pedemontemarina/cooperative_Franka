@@ -19,8 +19,8 @@ classdef TaskBimanualRigidConstraint < Task
         function setGraspTransforms(obj, wTo)
             %SETGRASPTRANSFORMS Da chiamare UNA VOLTA, quando i tool sono arrivati
             % ai punti di presa. wTo è la posa dell'oggetto nel mondo in quel momento.
-            obj.tTo_L = obj.robotL.wTt' * wTo;   % inv(wTt) * wTo
-            obj.tTo_R = obj.robotR.wTt' * wTo;
+            obj.tTo_L = obj.robotL.wTt \ wTo;
+            obj.tTo_R = obj.robotR.wTt \ wTo;
         end
 
         function updateReference(obj)

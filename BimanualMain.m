@@ -65,15 +65,18 @@ unifiedList = {bimanualConstraintTask,...
                leftManipulabilityTask, rightManipulabilityTask, ...
                leftToolTask, rightToolTask};
 %actions
-goToObjectTasks = {rightJointLimitsTask,leftJointLimitsTask,leftMinAltTask, rightMinAltTask, leftManipulabilityTask, rightManipulabilityTask, leftToolTask, rightToolTask};
-moveObjectTasks = {bimanualConstraintTask,rightJointLimitsTask,leftJointLimitsTask,leftMinAltTask, rightMinAltTask, leftManipulabilityTask, rightManipulabilityTask};
-
+goToObjectTasks = {rightJointLimitsTask,leftJointLimitsTask,leftMinAltTask, rightMinAltTask,...
+                    leftManipulabilityTask, rightManipulabilityTask, leftToolTask, rightToolTask};
+moveObjectTasks = {bimanualConstraintTask,rightJointLimitsTask,leftJointLimitsTask,leftMinAltTask, ...
+                    rightMinAltTask, leftManipulabilityTask, rightManipulabilityTask, leftToolTask, rightToolTask};
+deactivationTasks = {leftMinAltTask, rightMinAltTask};
 
 actionManager = ActionManager(bimanualSystem);
 actionManager.setUnifyingTaskList(unifiedList);
 actionManager.addAction("go to object", goToObjectTasks);
 actionManager.addAction("move object", moveObjectTasks);
-% actionManager.addAction("move object", moveObjectTasks);
+actionManager.addAction("deactivation", deactivationTasks);
+
 
 actionManager.setCurrentAction("go to object");
 
@@ -86,6 +89,7 @@ logger = SimulationLogger(bimanualSystem, goToObjectTasks);
 %% Run the closed-loop kinematic simulation
 
 rigid_grasp= false;
+deactivation = false;
 
 tic
 for step = 1:bimanualSystem.maxSteps
@@ -105,7 +109,28 @@ for step = 1:bimanualSystem.maxSteps
         actionManager.setCurrentAction("move object");
         fprintf('>>> OBJECT GRASPED ');
         rigid_grasp = true;
+
+        % set the new goal
+        wTg_left  = wTog / bimanualConstraintTask.tTo_L;   % wTog * inv(tTo_L)
+        wTg_right = wTog / bimanualConstraintTask.tTo_R;
+        
+        leftArm.setGoal(wTog(1:3,4), wTog(1:3,1:3), wTg_left(1:3,4),  wTg_left(1:3,1:3));
+        rightArm.setGoal(wTog(1:3,4), wTog(1:3,1:3), wTg_right(1:3,4), wTg_right(1:3,1:3));
     end
+
+    if ~deactivation && ActionEnd("move object", leftArm, rightArm) && rigid_grasp
+        actionManager.setCurrentAction("deactivation");
+        fprintf('>>> GOALPOSITION REACHED');
+        deactivation = true;
+    end
+
+    % if rigid_grasp
+    %     fprintf('errPos L=%.3f R=%.3f | errOri L=%.3f R=%.3f\n', ...
+    %         norm(leftArm.wTt(1:3,4)-leftArm.wTg(1:3,4)), ...
+    %         norm(rightArm.wTt(1:3,4)-rightArm.wTg(1:3,4)), ...
+    %         norm(VersorLemma(leftArm.wTg(1:3,1:3), leftArm.wTt(1:3,1:3))), ...
+    %         norm(VersorLemma(rightArm.wTg(1:3,1:3), rightArm.wTt(1:3,1:3))));
+    % end
 
     % Update the active tasks and solve their strict-priority hierarchy.
     q_dot = actionManager.computeICAT(dt);
@@ -120,6 +145,7 @@ for step = 1:bimanualSystem.maxSteps
     if mod(step, round(1/dt)) == 0
         fprintf('t = %.2f s\n', bimanualSystem.time);
         fprintf('altR = %.2f m, altL = %.2f m ' , rightArm.wTt(3,4), leftArm.wTt(3,4));
+        %fprintf('XO = %.2f m, YO = %.2f m ' , rightArm.wTo(1,4), leftArm.wTo(2,4));
     end
     SlowdownToRealtime(dt);
 end

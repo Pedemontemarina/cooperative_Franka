@@ -101,7 +101,14 @@ classdef ActionManager < handle
                 inCur  = ismember(tasks{i}.taskName, curIds);
                 inPrev = ismember(tasks{i}.taskName, prevIds);
 
-                if inCur && inPrev
+
+                if isa(tasks{i}, 'TaskBimanualRigidConstraint')
+                    if inCur
+                        aTransition = 1;
+                    else
+                        aTransition = 0;
+                    end
+                elseif inCur && inPrev
                     aTransition = 1;
                 elseif inCur
                     aTransition = ramp;
