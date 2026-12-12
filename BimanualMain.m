@@ -57,19 +57,22 @@ leftMinAltTask = TaskminAlt(leftArm, "left", "left altitude");
 rightMinAltTask = TaskminAlt(rightArm, "right", "right altitude");
 leftJointLimitsTask = TaskJointLimits(leftArm, "left", "left joint limits");
 rightJointLimitsTask = TaskJointLimits(rightArm, "right", "right joint limits");
+bimanualConstraintTask = TaskBimanualRigidConstraint(leftArm,rightArm,"bimanual constraint");
 
-unifiedList = {leftJointVelTask, rightJointVelTask, ...
+unifiedList = {bimanualConstraintTask,...
                leftJointLimitsTask, rightJointLimitsTask, ...
                leftMinAltTask, rightMinAltTask, ...
                leftManipulabilityTask, rightManipulabilityTask, ...
                leftToolTask, rightToolTask};
 %actions
 goToObjectTasks = {rightJointLimitsTask,leftJointLimitsTask,leftMinAltTask, rightMinAltTask, leftManipulabilityTask, rightManipulabilityTask, leftToolTask, rightToolTask};
-%moveObjectTasks = {};
+moveObjectTasks = {bimanualConstraintTask,rightJointLimitsTask,leftJointLimitsTask,leftMinAltTask, rightMinAltTask, leftManipulabilityTask, rightManipulabilityTask};
+
 
 actionManager = ActionManager(bimanualSystem);
 actionManager.setUnifyingTaskList(unifiedList);
 actionManager.addAction("go to object", goToObjectTasks);
+actionManager.addAction("move object", moveObjectTasks);
 % actionManager.addAction("move object", moveObjectTasks);
 
 actionManager.setCurrentAction("go to object");
@@ -82,6 +85,8 @@ logger = SimulationLogger(bimanualSystem, goToObjectTasks);
 
 %% Run the closed-loop kinematic simulation
 
+rigid_grasp= false;
+
 tic
 for step = 1:bimanualSystem.maxSteps
     % In real-robot mode, replace the simulated configuration with the latest measurements before computing the new reference.
@@ -92,8 +97,18 @@ for step = 1:bimanualSystem.maxSteps
         bimanualSystem.updateKinematics();
     end
 
+    % change Action
+    if ~rigid_grasp && ActionEnd("go to object", leftArm, rightArm)
+        % compute transform (position of the object in the world)
+        bimanualConstraintTask.setGraspTransforms(leftArm.wTo)
+          
+        actionManager.setCurrentAction("move object");
+        fprintf('>>> OBJECT GRASPED ');
+        rigid_grasp = true;
+    end
+
     % Update the active tasks and solve their strict-priority hierarchy.
-    q_dot = actionManager.computeICAT();
+    q_dot = actionManager.computeICAT(dt);
 
     % Integrate both arms and refresh their transforms and Jacobians.
     bimanualSystem.step(q_dot);

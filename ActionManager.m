@@ -98,8 +98,8 @@ classdef ActionManager < handle
                 tasks{i}.updateJacobian();
                 tasks{i}.updateActivation();
 
-                inCur  = ismember(tasks{i}.id, curIds);
-                inPrev = ismember(tasks{i}.id, prevIds);
+                inCur  = ismember(tasks{i}.taskName, curIds);
+                inPrev = ismember(tasks{i}.taskName, prevIds);
 
                 if inCur && inPrev
                     aTransition = 1;
@@ -154,7 +154,7 @@ classdef ActionManager < handle
         function ids = taskIds(~, taskList)
             ids = strings(1, numel(taskList));
             for i = 1:numel(taskList)
-                ids(i) = taskList{i}.id;
+                ids(i) = taskList{i}.taskName;
             end
         end
     end
