@@ -110,7 +110,7 @@ for step = 1:bimanualSystem.maxSteps
         fprintf('>>> OBJECT GRASPED ');
         rigid_grasp = true;
 
-        % set the new goal
+        % set the new goal for the tools
         wTg_left  = wTog / bimanualConstraintTask.tTo_L;   % wTog * inv(tTo_L)
         wTg_right = wTog / bimanualConstraintTask.tTo_R;
         

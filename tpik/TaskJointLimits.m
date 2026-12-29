@@ -78,7 +78,8 @@ classdef TaskJointLimits< Task
         end
 
         function updateActivation(obj)
-        
+
+            obj.x = obj.robot.q;
             a = zeros(7,1);
             l = obj.robot.jlmin(:); %low limit
             h = obj.robot.jlmax(:); %high limit
@@ -89,9 +90,9 @@ classdef TaskJointLimits< Task
                 end
                 
                 if abs(obj.x(i) - l(i)) < abs(h(i) - obj.x(i))
-                    a(i) = DecreasingBellShapedFunction(obj.robot.jlmin, obj.robot.jlmin+obj.delta, 0, 1, obj.x);
+                    a(i) = DecreasingBellShapedFunction(obj.robot.jlmin(i), obj.robot.jlmin(i)+obj.delta, 0, 1, obj.x(i));
                 else    
-                    a(i) = IncreasingBellShapedFunction(obj.robot.jlmax - obj.delta, obj.robot.jlmax, 0,1, obj.x);
+                    a(i) = IncreasingBellShapedFunction(obj.robot.jlmax(i) - obj.delta, obj.robot.jlmax(i), 0,1, obj.x(i));
                 end
             end
             obj.A = diag(a);

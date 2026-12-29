@@ -1,7 +1,7 @@
 classdef TaskManipulability < Task
     %TASKMANIPULABILITY Lower-bound inequality task for arm manipulability.
     %
-    % The scalar task keeps Yoshikawa's manipulability above minimumManipulability. It is fully active at and below that minimum, decreases smoothly through the safety interval and is inactive at and above activationThreshold.
+    % The scalar task keeps manipulability above minimumManipulability.
 
     properties
         robot                       % PandaArm whose manipulability is protected.
