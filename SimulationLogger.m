@@ -61,6 +61,7 @@ classdef SimulationLogger < handle
         end
 
         function plotAll(obj, taskIndices)
+
             %PLOTALL Plot both arm states and selected task reference rates.
             %
             % Optional input:
@@ -92,17 +93,66 @@ classdef SimulationLogger < handle
             title('Right arm joint velocities');
             legend('qd_1','qd_2','qd_3','qd_4','qd_5','qd_6','qd_7');
 
-            figure(3);
-            for i = 1:length(taskIndices)
-                taskIndex = taskIndices(i);
-                subplot(length(taskIndices),1,i);
-                referenceHistory = cell2mat(obj.xdotbar_task(taskIndex,:));
-                plot(obj.t, referenceHistory', 'LineWidth', 1);
-                grid on;
-                title("Task reference: " + obj.taskSet{taskIndex}.taskName);
-                if size(referenceHistory,1) == 6
-                    legend('omega_x','omega_y','omega_z','v_x','v_y','v_z');
+        end
+    
+        function plotActivations(obj, switchTimes, actionLabels)
+            %PLOTACTIVATIONS Plot the activation of every monitored task in its own figure.
+            %
+            % Optional inputs:
+            %   switchTimes  - Times [s] at which the action changed (one vertical line each).
+            %   actionLabels - Cell array with the name of the action that starts at each switch time.
+            if nargin < 2
+                switchTimes = [];
+            end
+            if nargin < 3
+                actionLabels = {};
+            end
+
+            numberOfSamples = numel(obj.t);
+            for i = 1:length(obj.taskSet)
+                % Rebuild a [rows x N] matrix from the cell array. Samples taken before the task was ever updated are empty and are stored as zero.
+                activationRows = max(cellfun(@numel, obj.activation_task(i,:)));
+                if activationRows == 0
+                    activationRows = 1;
                 end
+                activationHistory = zeros(activationRows, numberOfSamples);
+                for k = 1:numberOfSamples
+                    sample = obj.activation_task{i,k};
+                    activationHistory(1:numel(sample), k) = sample(:);
+                end
+
+                % For multi-component tasks keep only the rows that are not always zero; if the task is always off, draw a single row.
+                activeRows = any(abs(activationHistory) > 1e-9, 2);
+                if any(activeRows)
+                    activationHistory = activationHistory(activeRows, :);
+                else
+                    activationHistory = activationHistory(1, :);
+                end
+
+                figure(2 + i);
+                clf;
+                yline(0, ':', 'Color', [0.7 0.7 0.7], 'LineWidth', 0.8); hold on;
+                yline(1, ':', 'Color', [0.7 0.7 0.7], 'LineWidth', 0.8);
+                plot(obj.t, activationHistory', 'LineWidth', 2.0);
+
+                % Vertical lines at the action changes, labelled with the new action.
+                for k = 1:length(switchTimes)
+                    label = '';
+                    if k <= length(actionLabels)
+                        label = char(actionLabels{k});
+                    end
+                    xline(switchTimes(k), 'k--', 'LineWidth', 1.2, ...
+                        'Label', label, ...
+                        'LabelOrientation', 'aligned', ...
+                        'LabelVerticalAlignment', 'bottom', ...
+                        'LabelHorizontalAlignment', 'left');
+                end
+
+                ylim([-0.1 1.15]);
+                grid on;
+                xlabel('t [s]');
+                ylabel('a [-]');
+                title(sprintf('Task %d: %s', i, obj.taskSet{i}.taskName), 'Interpreter', 'none');
             end
         end
     end
