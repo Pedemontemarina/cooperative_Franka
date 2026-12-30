@@ -65,9 +65,9 @@ unifiedList = {bimanualConstraintTask,...
                leftManipulabilityTask, rightManipulabilityTask, ...
                leftToolTask, rightToolTask};
 %actions
-goToObjectTasks = {rightJointLimitsTask,leftJointLimitsTask,leftMinAltTask, rightMinAltTask,...
+goToObjectTasks = {leftJointLimitsTask,rightJointLimitsTask,leftMinAltTask, rightMinAltTask,...
                     leftManipulabilityTask, rightManipulabilityTask, leftToolTask, rightToolTask};
-moveObjectTasks = {bimanualConstraintTask,rightJointLimitsTask,leftJointLimitsTask,leftMinAltTask, ...
+moveObjectTasks = {bimanualConstraintTask,leftJointLimitsTask,rightJointLimitsTask,leftMinAltTask, ...
                     rightMinAltTask, leftManipulabilityTask, rightManipulabilityTask, leftToolTask, rightToolTask};
 deactivationTasks = {leftMinAltTask, rightMinAltTask};
 
@@ -90,6 +90,13 @@ logger = SimulationLogger(bimanualSystem, goToObjectTasks);
 
 rigid_grasp= false;
 deactivation = false;
+
+t_log   = zeros(1, bimanualSystem.maxSteps);
+vtL_log = zeros(6, bimanualSystem.maxSteps); % [wx; wy; wz; vx; vy; vz] tool L
+vtR_log = zeros(6, bimanualSystem.maxSteps); % [wx; wy; wz; vx; vy; vz] tool R
+voL_log = NaN(6, bimanualSystem.maxSteps);   % oggetto visto da L
+voR_log = NaN(6, bimanualSystem.maxSteps);   % oggetto visto da R
+
 
 tic
 for step = 1:bimanualSystem.maxSteps
@@ -134,6 +141,9 @@ for step = 1:bimanualSystem.maxSteps
 
     % Update the active tasks and solve their strict-priority hierarchy.
     q_dot = actionManager.computeICAT(dt);
+
+    % plot vel tools and objects
+    
 
     % Integrate both arms and refresh their transforms and Jacobians.
     bimanualSystem.step(q_dot);

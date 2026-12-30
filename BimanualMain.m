@@ -65,9 +65,9 @@ unifiedList = {bimanualConstraintTask,...
                leftManipulabilityTask, rightManipulabilityTask, ...
                leftToolTask, rightToolTask};
 %actions
-goToObjectTasks = {rightJointLimitsTask,leftJointLimitsTask,leftMinAltTask, rightMinAltTask,...
+goToObjectTasks = {leftJointLimitsTask,rightJointLimitsTask,leftMinAltTask, rightMinAltTask,...
                     leftManipulabilityTask, rightManipulabilityTask, leftToolTask, rightToolTask};
-moveObjectTasks = {bimanualConstraintTask,rightJointLimitsTask,leftJointLimitsTask,leftMinAltTask, ...
+moveObjectTasks = {bimanualConstraintTask,leftJointLimitsTask,rightJointLimitsTask,leftMinAltTask, ...
                     rightMinAltTask, leftManipulabilityTask, rightManipulabilityTask, leftToolTask, rightToolTask};
 deactivationTasks = {leftMinAltTask, rightMinAltTask};
 
@@ -91,6 +91,16 @@ logger = SimulationLogger(bimanualSystem, goToObjectTasks);
 rigid_grasp= false;
 deactivation = false;
 
+t_grasp = NaN;
+t_deact = NaN;
+
+t_log   = zeros(1, bimanualSystem.maxSteps);
+vtL_log = zeros(6, bimanualSystem.maxSteps); % [wx; wy; wz; vx; vy; vz] tool L
+vtR_log = zeros(6, bimanualSystem.maxSteps); % [wx; wy; wz; vx; vy; vz] tool R
+voL_log = NaN(6, bimanualSystem.maxSteps);   % oggetto visto da L
+voR_log = NaN(6, bimanualSystem.maxSteps);   % oggetto visto da R
+
+
 tic
 for step = 1:bimanualSystem.maxSteps
     % In real-robot mode, replace the simulated configuration with the latest measurements before computing the new reference.
@@ -103,6 +113,8 @@ for step = 1:bimanualSystem.maxSteps
 
     % change Action
     if ~rigid_grasp && ActionEnd("go to object", leftArm, rightArm)
+
+        t_grasp = bimanualSystem.time;
         % compute transform (position of the object in the world)
         bimanualConstraintTask.setGraspTransforms(leftArm.wTo)
           
@@ -121,6 +133,7 @@ for step = 1:bimanualSystem.maxSteps
     if ~deactivation && ActionEnd("move object", leftArm, rightArm) && rigid_grasp
         actionManager.setCurrentAction("deactivation");
         fprintf('>>> GOALPOSITION REACHED');
+        t_deact = bimanualSystem.time;
         deactivation = true;
     end
 
@@ -134,6 +147,26 @@ for step = 1:bimanualSystem.maxSteps
 
     % Update the active tasks and solve their strict-priority hierarchy.
     q_dot = actionManager.computeICAT(dt);
+
+    %% plot vel tools and objects
+    t_log(step) = bimanualSystem.time;
+
+    % 1) Velocità dei due tool nel world frame (sempre disponibili)
+    vtL = leftArm.wJt  * q_dot(1:7);
+    vtR = rightArm.wJt * q_dot(8:14);
+    vtL_log(:, step) = vtL;
+    vtR_log(:, step) = vtR;
+    
+    % 2) Trasporto all'object frame (solo dopo la presa)
+    if rigid_grasp
+        rL = leftArm.wTt(1:3,1:3) * bimanualConstraintTask.tTo_L(1:3,4);
+        SL = [eye(3), zeros(3); -skew(rL), eye(3)];
+        voL_log(:, step) = SL * vtL;
+    
+        rR = rightArm.wTt(1:3,1:3) * bimanualConstraintTask.tTo_R(1:3,4);
+        SR = [eye(3), zeros(3); -skew(rR), eye(3)];
+        voR_log(:, step) = SR * vtR;
+    end
 
     % Integrate both arms and refresh their transforms and Jacobians.
     bimanualSystem.step(q_dot);
@@ -153,5 +186,39 @@ end
 %% Review results and release communication resources
 logger.plotAll();
 delete(robotUDP);
+
+%% Plot object velocity in world frame
+figure('Name', 'Object Velocity (World Frame)');
+
+subplot(2,1,1);
+plot(t_log, voL_log(4:6, :), 'LineWidth', 1.2); hold on;
+plot(t_log, voR_log(4:6, :), '--', 'LineWidth', 1.2);
+if ~isnan(t_grasp)
+    xline(t_grasp, '--k', 'move object', 'LineWidth', 1.2, 'LabelVerticalAlignment', 'bottom');
+end
+if ~isnan(t_deact)
+    xline(t_deact, '-.r', 'deactivation', 'LineWidth', 1.2, 'LabelVerticalAlignment', 'bottom');
+end
+grid on;
+ylabel('Linear vel [m/s]');
+title('Object Velocity in World Frame (solid: Left, dashed: Right)');
+legend('v_x (L)', 'v_y (L)', 'v_z (L)', 'v_x (R)', 'v_y (R)', 'v_z (R)');
+
+subplot(2,1,2);
+plot(t_log, voL_log(1:3, :), 'LineWidth', 1.2); hold on;
+plot(t_log, voR_log(1:3, :), '--', 'LineWidth', 1.2);
+if ~isnan(t_grasp)
+    xline(t_grasp, '--k', 'move object', 'LineWidth', 1.2, 'LabelVerticalAlignment', 'bottom');
+end
+if ~isnan(t_deact)
+    xline(t_deact, '-.r', 'deactivation', 'LineWidth', 1.2, 'LabelVerticalAlignment', 'bottom');
+end
+grid on;
+xlabel('Time [s]');
+ylabel('Angular vel [rad/s]');
+legend('\omega_x (L)', '\omega_y (L)', '\omega_z (L)', '\omega_x (R)', '\omega_y (R)', '\omega_z (R)');
+
+
+
 
 end
