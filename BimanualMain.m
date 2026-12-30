@@ -101,6 +101,9 @@ vtL_log = zeros(6, bimanualSystem.maxSteps); % [wx; wy; wz; vx; vy; vz] tool L
 vtR_log = zeros(6, bimanualSystem.maxSteps); % [wx; wy; wz; vx; vy; vz] tool R
 voL_log = zeros(6, bimanualSystem.maxSteps); % oggetto visto da L
 voR_log = zeros(6, bimanualSystem.maxSteps); % oggetto visto da R
+dist_log   = zeros(1, bimanualSystem.maxSteps); % distanza euclidea [m]
+rotvec_log = zeros(1, bimanualSystem.maxSteps); % rotation vector [rad]
+
 
 tic
 for step = 1:bimanualSystem.maxSteps
@@ -162,6 +165,16 @@ for step = 1:bimanualSystem.maxSteps
         voL_log(:, step) = zeros(6,1);
         voR_log(:, step) = zeros(6,1);
     end
+    
+    % Distanza euclidea tra le origini dei due tool
+    pL = leftArm.wTt(1:3, 4);
+    pR = rightArm.wTt(1:3, 4);
+    dist_log(step) = norm(pL - pR);
+    % Rotation vector (asse-angolo) tra le due orientazioni
+    RL = leftArm.wTt(1:3, 1:3);
+    RR = rightArm.wTt(1:3, 1:3);
+    rotvec_log(step) = norm(VersorLemma(RL, RR));
+
 
     % Integrate both arms and refresh their transforms and Jacobians.
     bimanualSystem.step(q_dot);
@@ -254,5 +267,33 @@ xlim([0 endTime]); grid on;
 xlabel('Time [s]');
 ylabel('|| \Delta \omega || [rad/s]');
 legend('||\omega_o - \omega_{t,L}||', '||\omega_o - \omega_{t,R}||', '||\omega_{t,L} - \omega_{t,R}||');
+
+%% plot end effectors 
+figure('Name', 'Distance and Rotation Vector between EEs', 'NumberTitle', 'off');
+
+subplot(2,1,1);
+plot(t_log, dist_log, 'LineWidth', 1.8); hold on;
+if ~isnan(t_grasp)
+    xline(t_grasp, '--k', 'move object', 'LineWidth', 1.2, 'LabelVerticalAlignment', 'top');
+end
+if ~isnan(t_deact)
+    xline(t_deact, '-.r', 'deactivation', 'LineWidth', 1.2, 'LabelVerticalAlignment', 'top');
+end
+xlim([0 endTime]); grid on;
+ylabel('Distance [m]');
+title('Relative Distance and Rotation Vector between End-Effectors');
+
+subplot(2,1,2);
+plot(t_log, rotvec_log', 'LineWidth', 1.8); hold on;
+if ~isnan(t_grasp)
+    xline(t_grasp, '--k', 'move object', 'LineWidth', 1.2, 'LabelVerticalAlignment', 'top');
+end
+if ~isnan(t_deact)
+    xline(t_deact, '-.r', 'deactivation', 'LineWidth', 1.2, 'LabelVerticalAlignment', 'top');
+end
+xlim([0 endTime]); grid on;
+xlabel('Time [s]');
+ylabel(' ||Rotation vector|| [rad]');
+
 
 end
